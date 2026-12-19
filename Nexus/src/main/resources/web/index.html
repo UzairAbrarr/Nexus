@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NEXUS · Autonomous Data Center Control</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23332d2b'/%3E%3Cpath d='M16 5l9 5v12l-9 5-9-5V10z' fill='none' stroke='%23ff9d3d' stroke-width='2.4' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23ff9d3d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============================================================ top bar -->
+  <header id="topbar" class="glass">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="30" height="30"><rect width="32" height="32" rx="9" fill="#2e2927"/><path d="M16 5l9 5v12l-9 5-9-5V10z" fill="none" stroke="#ff9d3d" stroke-width="2.2" stroke-linejoin="round"/><path d="M7 10l9 5 9-5M16 15v12" stroke="#ff9d3d" stroke-width="1.4" opacity=".55" fill="none"/><circle cx="16" cy="15" r="2.6" fill="#ff9d3d"/></svg>
+      <div class="brand-txt"><b>NEXUS</b><span>Data Center Control</span></div>
+    </div>
+    <span class="chip ghost hide-sm" id="chipTopo">5 racks · 10 servers · 3 cooling zones</span>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="sim"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5L12 12l8-4.5M12 12v9"/></svg>Simulation</button>
+      <button class="tab" data-tab="backend"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Backend Logic</button>
+      <button class="tab" data-tab="policy"><svg viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Policies</button>
+    </nav>
+    <div class="status-chips">
+      <span class="chip" id="chipState"><i class="dot"></i><b>CONNECTING</b></span>
+      <span class="chip hide-sm" id="chipTick">Tick 0</span>
+      <span class="chip hide-md" id="chipPolicy">Policies v1</span>
+      <span class="chip hide-md" id="chipAssert">Assertions …</span>
+    </div>
+  </header>
+
+  <!-- ============================================================ SIMULATION VIEW -->
+  <main id="view-sim" class="view active">
+    <canvas id="scene"></canvas>
+
+    <aside id="leftcol">
+      <section class="glass card" id="gaugeCard">
+        <header><h3><svg viewBox="0 0 24 24"><path d="M12 2c3 4 6 6.5 6 11a6 6 0 01-12 0c0-2 .8-3.600 2-5 .3 1.600 1.200 2.400 2 2.800C10 8 10.500 5 12 2z"/></svg>Thermal Stress</h3><span class="mini muted" id="gaugeUpdate">tick 0</span></header>
+        <div class="gauge-sub"><span id="gaugeWhere">Hottest: —</span></div>
+        <div class="gauge">
+          <svg viewBox="0 0 220 128" id="gaugeSvg">
+            <defs><linearGradient id="gGrad" x1="0" x2="1"><stop offset="0" stop-color="#5fcf8f"/><stop offset=".5" stop-color="#f3b04a"/><stop offset="1" stop-color="#e5483b"/></linearGradient></defs>
+            <path d="M20 110 A90 90 0 0 1 200 110" class="g-track"/>
+            <path d="M20 110 A90 90 0 0 1 200 110" class="g-fill" id="gFill" pathLength="100" stroke-dasharray="0 100"/>
+            <g id="gTicks" class="g-ticks"></g>
+          </svg>
+          <div class="gauge-val"><b id="gaugeNum">0.0</b><span>%</span><small>thermal stress</small></div>
+          <div class="gauge-scale"><span>0%</span><span>100%</span></div>
+        </div>
+      </section>
+
+      <section class="glass card" id="alertCard">
+        <header><h3><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2zM12 10v5M12 18v.5"/></svg>Alerts</h3><span class="mini muted" id="alertCount">live</span></header>
+        <div class="alerts-wrap"><div id="alertEmpty" class="alerts-empty show">No alerts. The data center is healthy.</div><ul id="alertList" class="alerts"></ul></div>
+      </section>
+
+      <section class="glass card" id="indCard">
+        <header><h3><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Indicators</h3></header>
+        <div class="ring-row">
+          <div class="ring"><div class="ring-num" id="indActive">0</div><span>Active incidents</span></div>
+          <div class="ring crit"><div class="ring-num" id="indCrit">0</div><span>Critical incidents</span></div>
+        </div>
+        <div class="ind-grid" id="indGrid"></div>
+      </section>
+    </aside>
+
+    <div id="viewctl">
+      <div class="glass seg2" id="modeSeg"><button data-mode="2d">2D</button><button data-mode="3d" class="active">3D</button></div>
+      <div class="glass vbtns">
+        <button id="btnZoomIn" title="Zoom in">＋</button>
+        <button id="btnZoomOut" title="Zoom out">－</button>
+        <button id="btnFit" title="Reset view"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      </div>
+    </div>
+
+    <div id="legend" class="glass">
+      <b>Connection type</b>
+      <span><i style="background:#f4efe8"></i>Network</span>
+      <span><i style="background:#ff9d3d"></i>Power</span>
+      <span><i style="background:#8cc8dc"></i>Coolant</span>
+      <span><i style="background:#f3c969"></i>Fiber</span>
+    </div>
+
+    <div id="dock" class="glass">
+      <button class="dbtn primary" id="btnPlay" title="Pause / resume"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5v14l11-7z"/></svg></button>
+      <button class="dbtn" id="btnStep" title="Single step"><svg viewBox="0 0 24 24"><path d="M6 5v14l9-7zM18 5v14"/></svg></button>
+      <button class="dbtn" id="btnReset" title="Reset simulation"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 108-8M4 4v5h5"/></svg></button>
+      <span class="sep"></span>
+      <div class="speed" id="speedSeg"><button data-ms="1000" class="active">1×</button><button data-ms="500">2×</button><button data-ms="250">4×</button></div>
+      <span class="sep"></span>
+      <label class="switch" title="Random abnormal events (seeded, repeatable)"><input type="checkbox" id="chkAuto" checked><span class="knob"></span><em>Auto events</em></label>
+      <span class="sep"></span>
+      <span class="dock-hint">Click a server, rack or cooling unit to control it or inject a fault</span>
+      <button class="ibtn" id="btnRandom" title="Inject one random fault somewhere">🎲 Random fault</button>
+    </div>
+
+    <div id="popup" class="glass hidden"></div>
+    <div id="toasts"></div>
+  </main>
+
+  <!-- ============================================================ BACKEND VIEW -->
+  <main id="view-backend" class="view">
+    <div class="page">
+      <div class="page-head">
+        <h1>Backend Logic <small>how the Software Construction concepts drive the simulation, live</small></h1>
+      </div>
+
+      <section class="glass card wide">
+        <header><h3>Tick pipeline <span class="muted">— executed once per simulation tick (workflow steps 1–9 of the proposal)</span></h3><span class="mini muted" id="pipeTick">tick 0</span></header>
+        <div class="pipeline" id="pipeline"></div>
+      </section>
+
+      <div class="grid g2">
+        <section class="glass card"><header><h3>Temperature</h3><span class="legend-inline"><i style="background:#f3b04a"></i>average <i style="background:#e5483b"></i>hottest server</span></header><canvas id="chTemp" class="chart"></canvas></section>
+        <section class="glass card"><header><h3>Power draw vs budget</h3><span class="legend-inline"><i style="background:#ff9d3d"></i>total (W)</span></header><canvas id="chPower" class="chart"></canvas></section>
+        <section class="glass card"><header><h3>Cooling output per zone</h3><span class="legend-inline"><i style="background:#8cc8dc"></i>Zone A <i style="background:#f4efe8"></i>Zone B <i style="background:#ff9d3d"></i>Zone C</span></header><canvas id="chCool" class="chart"></canvas></section>
+        <section class="glass card"><header><h3>Agent actions per tick</h3><span class="legend-inline"><i style="background:#5fcf8f"></i>approved <i style="background:#e5483b"></i>rejected by safety layer</span></header><canvas id="chAct" class="chart"></canvas></section>
+      </div>
+
+      <section class="glass card wide">
+        <header><h3>Agents <span class="muted">— each owns a thread and a private inbox (message passing)</span></h3></header>
+        <div class="agents" id="agents"></div>
+      </section>
+
+      <div class="grid g2">
+        <section class="glass card">
+          <header><h3>DSL policy engine <span class="muted">— AST interpreted every tick</span></h3><span class="mini muted" id="polVer"></span></header>
+          <div class="table-wrap"><table class="tbl" id="polTable"><thead><tr><th>Policy</th><th>Scope</th><th>Prio</th><th>Evaluated</th><th>Matched</th><th>Requests</th></tr></thead><tbody></tbody></table></div>
+        </section>
+        <section class="glass card">
+          <header><h3>Concurrency model <span class="muted">— shared memory + message passing</span></h3></header>
+          <div class="conc" id="conc"></div>
+        </section>
+      </div>
+
+      <div class="grid g2">
+        <section class="glass card">
+          <header><h3>Software Construction concepts <span class="muted">— live evidence</span></h3></header>
+          <ul class="concepts" id="concepts"></ul>
+        </section>
+        <div class="stack">
+          <section class="glass card">
+            <header><h3>Safety layer: rejection reasons</h3><span class="mini muted" id="rejTotal"></span></header>
+            <div id="reasons" class="reasons"></div>
+          </section>
+          <section class="glass card">
+            <header><h3>Event stream</h3>
+              <div class="filter" id="evFilter"><button data-f="all" class="active">All</button><button data-f="alerts">Alerts</button><button data-f="actions">Actions</button><button data-f="rejected">Rejected</button></div>
+            </header>
+            <ul class="events" id="events"></ul>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============================================================ POLICY VIEW -->
+  <main id="view-policy" class="view">
+    <div class="page">
+      <div class="page-head"><h1>Policies <small>the rules the agents follow. Change a number or switch a rule off; it applies to the running simulation straight away.</small></h1></div>
+      <div class="grid gp2">
+        <div class="stack">
+          <div id="polCards" class="pcards"></div>
+        </div>
+        <div class="stack">
+          <section class="glass card">
+            <header><h3>Simulation settings</h3></header>
+            <div class="setting">
+              <label class="switch"><input type="checkbox" id="setAuto"><span class="knob"></span><em>Random faults</em></label>
+              <small>The simulator injects a random fault every so often for the agents to handle.</small>
+            </div>
+            <div class="setting">
+              <div class="setting-h"><span>Minimum gap between random faults</span><b id="gapVal">10 ticks</b></div>
+              <input type="range" id="setGap" min="3" max="60" step="1" value="10">
+              <small>1 tick = 1 s at 1× speed. A longer gap gives you time to watch each fault get fixed.</small>
+            </div>
+          </section>
+          <section class="glass card">
+            <header><h3>Status</h3><span class="mini muted" id="polVersion"></span></header>
+            <div id="polStatus" class="diag ok"><b>Loading…</b></div>
+            <div class="btnrow" style="justify-content:flex-start;margin-top:10px"><button class="btn" id="btnPolDefaults">Restore default values</button></div>
+            <p class="pnote">Each change is turned into a script in the NEXUS policy language, parsed by the ANTLR4 grammar into an AST and hot-swapped into the engine. If the script is invalid, it's rejected and the previous rules stay active.</p>
+          </section>
+        </div>
+      </div>
+
+      <details class="glass card adv" id="advanced">
+        <summary><b>Advanced: policy script (DSL)</b><span class="muted"> · the generated source, its syntax tree, and a hand editor for testing parse errors</span></summary>
+        <div class="grid gp" style="margin-top:12px">
+          <section class="editor-card">
+            <div class="btnrow" style="margin-bottom:10px">
+              <button class="btn" id="btnDefault">Reload active script</button>
+              <button class="btn" id="btnBad">Load faulty sample</button>
+              <button class="btn" id="btnValidate">Validate</button>
+              <button class="btn primary" id="btnApply">Apply script</button>
+            </div>
+            <div class="editor">
+              <pre id="gutter" class="gutter" aria-hidden="true"></pre>
+              <textarea id="editor" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+            </div>
+            <div id="diagBox" class="diag ok"><b>Ready</b></div>
+          </section>
+          <div class="stack">
+            <section><header class="sub-h"><h3>Abstract syntax tree</h3><span class="mini muted" id="astInfo"></span></header><div id="ast" class="ast"></div></section>
+            <section><header class="sub-h"><h3>Language reference</h3></header><div class="ref" id="ref"></div></section>
+          </div>
+        </div>
+      </details>
+    </div>
+  </main>
+</div>
+
+<script src="js/charts.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
